@@ -1,0 +1,15 @@
+name: Database validation
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check migrations on isolated PostgreSQL
+        shell: pwsh
+        run: ./scripts/test-migrations.ps1

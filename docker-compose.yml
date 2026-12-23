@@ -1,0 +1,36 @@
+services:
+  flyway:
+    image: redgate/flyway:11.20.0
+    volumes:
+      - ./flyway.toml:/project/flyway.toml:ro
+      - ./migrations:/sql:ro
+    environment:
+      - FLYWAY_URL
+      - FLYWAY_USER
+      - FLYWAY_PASSWORD
+  client:
+    image: postgres:16.8-alpine
+    entrypoint: ["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"]
+    environment:
+      - PGHOST
+      - PGPORT
+      - PGDATABASE
+      - PGUSER
+      - PGPASSWORD
+      - PGSSLMODE
+      - PGCONNECT_TIMEOUT=10
+      - ROLE_MIGRATOR
+      - ROLE_APP
+      - ROLE_READONLY
+  sandbox:
+    profiles: ["test"]
+    image: postgres:16.8-alpine
+    environment:
+      - POSTGRES_PASSWORD
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

@@ -1,0 +1,10 @@
+[flyway]
+locations = ["filesystem:/sql/versioned", "filesystem:/sql/repeatable"]
+defaultSchema = "migration"
+createSchemas = false
+table = "flyway_schema_history"
+validateOnMigrate = true
+validateMigrationNaming = true
+cleanDisabled = true
+outOfOrder = false
+baselineOnMigrate = false
