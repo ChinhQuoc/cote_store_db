@@ -49,7 +49,10 @@ try {
         Invoke-DbFlyway $cfg migrate
         Invoke-DbFlyway $cfg validate
         Assert-Query migrator $history $first[0]
-        Write-Host "PASS $target V001 history, checksum and rerun"
+        Assert-Query migrator "SELECT count(DISTINCT version::int) FROM migration.flyway_schema_history WHERE success AND version::int BETWEEN 1 AND 8" 8
+        Write-Host "PASS $target V001-V008 history, checksum and rerun"
+        Invoke-DbSql $cfg app (Get-Content "$Root/scripts/test-commerce.sql" -Raw -Encoding UTF8)
+        Write-Host "PASS $target catalog, checkout and cancellation"
         Invoke-DbSql $cfg migrator 'CREATE TABLE app.permission_probe(id serial PRIMARY KEY, val int);'
         Assert-Query app 'INSERT INTO app.permission_probe(val) VALUES(1); UPDATE app.permission_probe SET val=2 RETURNING val;' 2
         Assert-Query readonly 'SELECT val FROM app.permission_probe;' 2
