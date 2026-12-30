@@ -34,10 +34,33 @@ function Invoke-DbSql($Config, $Role, $Sql, $Database = $Config.DB_NAME) {
     $env:PGUSER = if ($Role -eq 'admin') { $Config.ADMIN_USER } else { "$db" + "_$Role" }
     $env:PGPASSWORD = $Config["$Role" + '_PASSWORD']
     if (!$env:PGPASSWORD -or !$env:PGUSER) { throw "Missing $Role credentials." }
+    # Keep Compose independent of the VS Code terminal's console handles.
+    $client = [System.Diagnostics.Process]::new()
     try {
-        $Sql | docker compose -p $Project -f "$Root/docker-compose.yml" run --rm -T client
-        if ($LASTEXITCODE) { throw "SQL failed for $Role." }
-    } finally { $env:PGPASSWORD = $null }
+        $start = $client.StartInfo
+        $start.FileName = 'docker'
+        $start.WorkingDirectory = $Root
+        $start.Arguments = "compose -p $Project -f docker-compose.yml run --rm -T client"
+        $start.UseShellExecute = $false
+        $start.RedirectStandardInput = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $start.StandardOutputEncoding = [Text.Encoding]::UTF8
+        [void]$client.Start()
+        $outputTask = $client.StandardOutput.ReadToEndAsync()
+        $errorTask = $client.StandardError.ReadToEndAsync()
+        $bytes = [Text.Encoding]::UTF8.GetBytes($Sql + "`n")
+        $client.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $client.StandardInput.Close()
+        $client.WaitForExit()
+        $diagnostics = $errorTask.Result.Trim()
+        if ($client.ExitCode) { throw "SQL failed for $Role. $diagnostics" }
+        if ($diagnostics) { Write-Warning $diagnostics }
+        $outputTask.Result -split '\r?\n' | Where-Object { $_.Length -gt 0 }
+    } finally {
+        $client.Dispose()
+        $env:PGPASSWORD = $null
+    }
 }
 
 function Initialize-Db($Config) {
